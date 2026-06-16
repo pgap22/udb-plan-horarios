@@ -1,0 +1,1301 @@
+<!-- 
+  =============================================================================
+  🎓 UDB PLAN HORARIOS
+  =============================================================================
+  Propósito: Ayudar a los estudiantes de la UDB a planificar sus horarios, 
+  detectar choques de materias, y exportar la data a modelos de IA.
+
+  Tecnologías: HTML5, Tailwind CSS (CDN), Alpine.js, IndexedDB
+  Creado con: OpenCode (Gemini 3.1 Pro Preview)
+  =============================================================================
+-->
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plan Horarios — UDB</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind = {
+      config: {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['Space Grotesk', 'ui-sans-serif', 'system-ui'],
+              sans: ['Inter', 'ui-sans-serif', 'system-ui'],
+              mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <style>
+    [x-cloak] { display: none !important; }
+    
+    body {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Custom Scrollbar for a cleaner look */
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background-color: #d4d4d8; border-radius: 9999px; }
+    .dark .scrollbar-thin::-webkit-scrollbar-thumb { background-color: #52525b; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+
+    /* Transitions for dark mode switching */
+    * { transition-property: color, background-color, border-color, text-decoration-color, fill, stroke; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 150ms; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+
+<body class="bg-zinc-50 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 font-sans selection:bg-zinc-200 dark:selection:bg-zinc-700">
+  <div x-data="plannerApp()" x-init="init()" x-cloak class="min-h-screen pb-12">
+
+    <!-- HEADER -->
+    <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/80 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-900/80">
+      <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+        <div class="flex items-center gap-3">
+          <div class="grid h-8 w-8 place-items-center rounded bg-zinc-900 font-display text-sm font-bold text-white dark:bg-white dark:text-zinc-900 shadow-sm">H</div>
+          <div>
+            <h1 class="font-display text-sm font-bold tracking-tight">Plan Horarios</h1>
+            <p class="hidden text-[11px] text-zinc-500 dark:text-zinc-400 sm:block">UDB · Constructor visual</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <nav class="flex gap-1 rounded-lg border border-zinc-200 bg-zinc-100/50 p-1 dark:border-zinc-700 dark:bg-zinc-800/50">
+            <button @click="screen='load'" :class="screen==='load' ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'" class="rounded-md px-3 py-1.5 font-display text-xs font-medium transition-shadow">Materias</button>
+            <button @click="screen='builder'" :class="screen==='builder' ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'" class="rounded-md px-3 py-1.5 font-display text-xs font-medium transition-shadow">Armar</button>
+            <button @click="screen='ai'" :class="screen==='ai' ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'" class="rounded-md px-3 py-1.5 font-display text-xs font-medium transition-shadow">AI</button>
+          </nav>
+
+          <button @click="toggleDark()" class="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors" :aria-label="isDark ? 'Modo claro' : 'Modo oscuro'">
+            <svg x-show="!isDark" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/></svg>
+            <svg x-show="isDark" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+
+      <!-- SCREEN: LOAD -->
+      <section x-show="screen === 'load'" class="space-y-6">
+        <div class="grid gap-6 lg:grid-cols-2">
+
+          <!-- Col 1: Input form -->
+          <div class="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700/80 dark:bg-zinc-800/80">
+            <div class="border-b border-zinc-200 px-5 py-4 dark:border-zinc-700/80">
+              <h2 class="font-display text-base font-semibold tracking-tight text-zinc-900 dark:text-white">Cargar materia</h2>
+              <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Pega la tabla copiada desde el sistema de inscripción.</p>
+            </div>
+
+            <div class="space-y-5 p-5">
+              <div class="grid gap-4 sm:grid-cols-[1fr_120px]">
+                <label class="space-y-1.5">
+                  <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Nombre</span>
+                  <input x-model="draft.name" class="w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-white dark:focus:bg-zinc-900 dark:focus:border-zinc-400 dark:focus:ring-zinc-400 transition-shadow" placeholder="Ej. Cálculo Diferencial" />
+                </label>
+                <label class="space-y-1.5">
+                  <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Código</span>
+                  <input x-model="draft.code" class="w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 font-mono text-sm text-zinc-900 uppercase focus:border-zinc-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-white dark:focus:bg-zinc-900 dark:focus:border-zinc-400 dark:focus:ring-zinc-400 transition-shadow" placeholder="CDP" />
+                </label>
+              </div>
+
+              <label class="space-y-1.5 block">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Tabla o JSON</span>
+                <textarea x-model="draft.raw" @input.debounce.250ms="autoParse()" class="min-h-[200px] w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-3 font-mono text-xs leading-relaxed text-zinc-900 focus:border-zinc-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:bg-zinc-900 dark:focus:border-zinc-400 dark:focus:ring-zinc-400 transition-shadow" placeholder="Pega aquí la tabla..."></textarea>
+              </label>
+
+              <div class="flex flex-wrap items-center gap-3">
+                <button @click="saveSubject()" :disabled="!canSaveSubject()" class="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-zinc-900">
+                  Guardar materia
+                </button>
+                <label class="cursor-pointer rounded-lg border border-zinc-200 px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-700/50 transition-colors">
+                  Importar JSON
+                  <input type="file" accept=".json,application/json" class="hidden" @change="importJsonFile($event)" />
+                </label>
+                <button @click="loadSamples()" class="rounded-lg border border-zinc-200 px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-700/50 transition-colors">
+                  Ejemplos
+                </button>
+                <button @click="clearDraft()" class="rounded-lg px-4 py-2.5 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-white transition-colors">
+                  Limpiar
+                </button>
+              </div>
+
+              <!-- Metrics -->
+              <div class="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700/60 dark:bg-zinc-900/50">
+                <span class="rounded border border-zinc-200 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" x-text="parsedGroups.length + ' grupos'"></span>
+                <span class="rounded border border-zinc-200 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" x-text="countByType(parsedGroups, 'teoria') + ' teorías'"></span>
+                <span class="rounded border border-zinc-200 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" x-text="countByType(parsedGroups, 'laboratorio') + ' labs'"></span>
+                <span class="rounded border border-zinc-200 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" x-text="sumAvailable(parsedGroups) + ' cupos'"></span>
+                <span class="ml-auto text-[11px] text-zinc-500 dark:text-zinc-400" x-text="parseMessage"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 2: Preview -->
+          <div class="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700/80 dark:bg-zinc-800/80 min-w-0">
+            <div class="border-b border-zinc-200 px-5 py-4 dark:border-zinc-700/80">
+              <h2 class="font-display text-base font-semibold tracking-tight text-zinc-900 dark:text-white">Vista previa</h2>
+              <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Así quedará guardada la materia.</p>
+            </div>
+
+            <div class="p-5">
+              <template x-if="parsedGroups.length === 0">
+                <div class="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-600 dark:text-zinc-400">
+                  Pega una tabla para ver la vista previa.
+                </div>
+              </template>
+
+              <template x-if="parsedGroups.length > 0">
+                <div class="max-h-[440px] overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-700 scrollbar-thin">
+                  <table class="w-full min-w-[640px] border-collapse text-left text-xs">
+                    <thead class="sticky top-0 z-10 bg-zinc-50 dark:bg-zinc-900">
+                      <tr class="border-b border-zinc-200 dark:border-zinc-700">
+                        <th class="px-3 py-2.5 font-display text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Grupo</th>
+                        <th class="px-3 py-2.5 font-display text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Tipo</th>
+                        <th class="px-3 py-2.5 font-display text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Cupo</th>
+                        <th class="px-3 py-2.5 font-display text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Modalidad</th>
+                        <th class="px-3 py-2.5 font-display text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Horario</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-100 bg-white dark:divide-zinc-700/50 dark:bg-zinc-800/20">
+                      <template x-for="group in parsedGroups" :key="group.grupo + group.tipo">
+                        <tr class="hover:bg-zinc-50 dark:hover:bg-zinc-700/30 transition-colors">
+                          <td class="px-3 py-3 font-mono font-medium text-zinc-900 dark:text-zinc-100" x-text="group.grupo"></td>
+                          <td class="px-3 py-3 text-zinc-600 dark:text-zinc-300" x-text="typeLabel(group.tipo)"></td>
+                          <td class="px-3 py-3">
+                            <span class="font-mono font-medium text-zinc-900 dark:text-zinc-100" x-text="group.disponibles"></span>
+                            <span class="text-zinc-500 dark:text-zinc-400"> libres</span>
+                          </td>
+                          <td class="px-3 py-3 text-zinc-600 dark:text-zinc-300" x-text="group.modalidad || '—'"></td>
+                          <td class="px-3 py-3">
+                            <template x-for="h in group.horarios" :key="h.dia + h.horario + h.aula">
+                              <div class="mb-1 last:mb-0">
+                                <span class="font-medium text-zinc-900 dark:text-zinc-100" x-text="h.dia"></span>
+                                <span class="text-zinc-400"> · </span>
+                                <span class="font-mono text-[11px] text-zinc-600 dark:text-zinc-300" x-text="h.horario"></span>
+                                <span class="text-zinc-400"> · </span>
+                                <span class="text-zinc-500 dark:text-zinc-400" x-text="h.aula"></span>
+                              </div>
+                            </template>
+                          </td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- Saved Subjects List -->
+        <div class="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700/80 dark:bg-zinc-800/80 min-w-0">
+          <div class="flex flex-col gap-3 border-b border-zinc-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700/80">
+            <div>
+              <h2 class="font-display text-base font-semibold tracking-tight text-zinc-900 dark:text-white">Materias guardadas</h2>
+              <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Todas las materias disponibles para armar tu horario.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button @click="exportBackup()" class="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-700 transition-colors">Backup</button>
+              <button @click="clearAll()" class="rounded-lg border border-red-200 text-red-600 px-3 py-1.5 text-xs font-medium hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors">Borrar todo</button>
+            </div>
+          </div>
+
+          <div class="space-y-4 p-5">
+            <template x-if="subjects.length === 0">
+              <div class="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-600 dark:text-zinc-400">
+                No hay materias guardadas. Carga una arriba para comenzar.
+              </div>
+            </template>
+
+            <div class="grid gap-4 lg:grid-cols-2">
+              <template x-for="subject in subjects" :key="subject.id">
+                <div class="rounded-xl border border-zinc-200 bg-zinc-50/50 dark:border-zinc-700 dark:bg-zinc-900/50">
+                  <div class="flex items-start justify-between border-b border-zinc-200 p-4 dark:border-zinc-700">
+                    <div>
+                      <h3 class="font-display font-semibold tracking-tight text-zinc-900 dark:text-white">
+                        <span x-text="subject.name"></span>
+                        <span class="ml-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400" x-text="subject.code ? '· ' + subject.code : ''"></span>
+                      </h3>
+                      <div class="mt-2 flex flex-wrap gap-1.5">
+                        <span class="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" x-text="subject.groups.length + ' g.'"></span>
+                        <span class="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" x-text="countByType(subject.groups, 'teoria') + ' teo.'"></span>
+                        <span class="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" x-text="countByType(subject.groups, 'laboratorio') + ' lab.'"></span>
+                      </div>
+                    </div>
+                    <div class="flex shrink-0 gap-1.5">
+                      <button @click="downloadSubject(subject)" class="rounded text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors" title="Descargar JSON">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                      </button>
+                      <button @click="deleteSubject(subject.id)" class="rounded text-zinc-400 hover:text-red-600 dark:hover:text-red-400 transition-colors" title="Borrar materia">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="max-h-[220px] overflow-auto scrollbar-thin">
+                    <table class="w-full text-left text-xs">
+                      <tbody class="divide-y divide-zinc-200 dark:divide-zinc-700/50">
+                        <template x-for="group in subject.groups" :key="subject.id + group.grupo + group.tipo">
+                          <tr class="hover:bg-white dark:hover:bg-zinc-800 transition-colors">
+                            <td class="p-3 align-top font-mono font-medium text-zinc-900 dark:text-zinc-100" x-text="group.grupo"></td>
+                            <td class="p-3 align-top">
+                              <div class="font-medium text-zinc-600 dark:text-zinc-300" x-text="typeLabel(group.tipo)"></div>
+                              <div class="mt-1 text-[10px] text-zinc-500 dark:text-zinc-400">Cupo: <span class="font-mono text-zinc-900 dark:text-zinc-100" x-text="group.disponibles"></span> libres</div>
+                            </td>
+                            <td class="p-3 align-top">
+                              <template x-for="h in group.horarios" :key="h.dia + h.horario + h.aula">
+                                <div class="mb-1 text-[11px] last:mb-0">
+                                  <span class="font-medium text-zinc-900 dark:text-zinc-100" x-text="h.dia.slice(0,3)"></span>
+                                  <span class="text-zinc-400">·</span>
+                                  <span class="font-mono text-zinc-600 dark:text-zinc-400" x-text="h.inicio24 + '-' + h.fin24"></span>
+                                </div>
+                              </template>
+                            </td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: BUILDER -->
+      <section x-show="screen === 'builder'" class="space-y-6">
+        <div class="grid gap-6 lg:grid-cols-[300px_1fr]">
+
+          <!-- Sidebar: Subject List -->
+          <aside class="space-y-4">
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700/80 dark:bg-zinc-800/80">
+              <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700/80">
+                <h2 class="font-display text-sm font-semibold tracking-tight text-zinc-900 dark:text-white">Tus Materias</h2>
+              </div>
+
+              <div class="p-3 space-y-2">
+                <template x-if="subjects.length === 0">
+                  <div class="rounded-lg border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-500 dark:border-zinc-600 dark:text-zinc-400">
+                    Aún no hay materias.
+                  </div>
+                </template>
+
+                <template x-for="subject in subjects" :key="subject.id">
+                  <button @click="setActiveSubject(subject.id)" 
+                          :class="activeSubjectId === subject.id ? 'ring-1 ring-zinc-900 border-zinc-900 bg-zinc-50 dark:ring-white dark:border-white dark:bg-zinc-700/50' : 'border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-zinc-600'" 
+                          class="w-full rounded-lg border p-3 text-left transition-all">
+                    
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                      <strong class="line-clamp-1 font-display text-sm tracking-tight text-zinc-900 dark:text-white" x-text="subject.name"></strong>
+                      <div :class="isSubjectComplete(subject) ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-300'" class="rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider shrink-0" x-text="isSubjectComplete(subject) ? 'OK' : 'Falta'"></div>
+                    </div>
+
+                    <div class="space-y-1">
+                      <template x-for="type in requiredTypes(subject)" :key="subject.id + type">
+                        <div class="flex items-center justify-between text-[11px]">
+                          <span class="text-zinc-500 dark:text-zinc-400" x-text="typeLabel(type)"></span>
+                          <span :class="selectedGroupLabel(subject, type) !== 'Sin elegir' ? 'text-zinc-900 font-mono font-medium dark:text-white' : 'text-zinc-400 italic dark:text-zinc-500'" x-text="selectedGroupLabel(subject, type)"></span>
+                        </div>
+                      </template>
+                    </div>
+                  </button>
+                </template>
+
+                <!-- Progress Bar -->
+                <div class="mt-4 px-1">
+                  <div class="flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                    <span>Avance</span>
+                    <span x-text="progressText()"></span>
+                  </div>
+                  <div class="h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-700">
+                    <div class="h-full rounded-full bg-zinc-900 transition-all duration-300 dark:bg-zinc-300" :style="`width: ${progressPercent()}%`"></div>
+                  </div>
+                </div>
+
+                <div class="pt-2">
+                  <button @click="resetPlan()" class="w-full rounded-md py-2 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-white transition-colors">
+                    Limpiar selecciones
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <div class="space-y-6 min-w-0 w-full">
+            <!-- Group Selection -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700/80 dark:bg-zinc-800/80">
+              <div class="flex flex-col gap-3 border-b border-zinc-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700/80">
+                <div>
+                  <h2 class="font-display text-base font-semibold tracking-tight text-zinc-900 dark:text-white">Opciones de Grupo</h2>
+                  <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400" x-text="activeSubject() ? activeSubject().name : 'Selecciona una materia'"></p>
+                </div>
+
+                <div class="flex gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-1 dark:border-zinc-700 dark:bg-zinc-900/50" x-show="activeSubject()">
+                  <template x-for="type in requiredTypes(activeSubject())" :key="'type-tab-' + type">
+                    <button @click="activeType = type" :class="activeType === type ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'" class="rounded-md px-3 py-1.5 text-xs font-medium transition-shadow">
+                      <span x-text="typeLabel(type)"></span>
+                      <span x-show="selectedGroupLabel(activeSubject(), type) !== 'Sin elegir'" class="text-green-500 dark:text-green-400"> ●</span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+
+              <div class="p-5">
+                <template x-if="!activeSubject()">
+                  <div class="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-600 dark:text-zinc-400">
+                    Selecciona una materia de la izquierda para ver sus grupos.
+                  </div>
+                </template>
+
+                <template x-if="activeSubject()">
+                  <div class="space-y-4">
+                    <div class="flex items-center gap-3">
+                      <span class="text-xs text-zinc-500 dark:text-zinc-400">Libres: <strong class="text-zinc-900 dark:text-white" x-text="availableGroups(activeSubject(), activeType).length"></strong></span>
+                      <span class="text-xs text-zinc-500 dark:text-zinc-400">Choques: <strong class="text-zinc-900 dark:text-white" x-text="blockedGroups(activeSubject(), activeType).length"></strong></span>
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      <template x-for="(group, index) in availableGroups(activeSubject(), activeType)" :key="'available-' + activeSubject().id + activeType + group.grupo">
+                        <button @click="selectGroup(activeSubject(), activeType, group)" 
+                                :class="selectedGroupLabel(activeSubject(), activeType) === group.grupo ? 'ring-1 ring-zinc-900 border-zinc-900 bg-zinc-50 dark:ring-white dark:border-white dark:bg-zinc-700/50' : 'border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-zinc-600'"
+                                class="group relative rounded-xl border p-4 text-left transition-all">
+                          
+                          <div class="flex items-start justify-between">
+                            <strong class="font-display text-lg tracking-tight text-zinc-900 dark:text-white" x-text="group.grupo"></strong>
+                            <span x-show="index === 0 && selectedGroupLabel(activeSubject(), activeType) !== group.grupo" class="rounded bg-zinc-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300">Sugerido</span>
+                            <span x-show="selectedGroupLabel(activeSubject(), activeType) === group.grupo" class="text-zinc-900 dark:text-white">
+                              <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" /></svg>
+                            </span>
+                          </div>
+                          
+                          <div class="mt-2 flex flex-wrap gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                            <span x-text="group.disponibles + ' cupos'"></span>
+                            <span>·</span>
+                            <span class="truncate" x-text="group.docente || 'Sin docente'"></span>
+                          </div>
+
+                          <div class="mt-3 space-y-1.5">
+                            <template x-for="h in group.horarios" :key="group.grupo + h.dia + h.horario">
+                              <div class="flex items-center justify-between rounded bg-zinc-50 px-2 py-1.5 text-[11px] dark:bg-zinc-900/50">
+                                <div>
+                                  <span class="font-medium text-zinc-700 dark:text-zinc-300" x-text="h.dia.slice(0,3)"></span>
+                                  <span class="mx-1 text-zinc-400 dark:text-zinc-600">·</span>
+                                  <span class="font-mono text-zinc-600 dark:text-zinc-400" x-text="h.horario"></span>
+                                </div>
+                                <span class="text-zinc-500 dark:text-zinc-500" x-text="h.aula"></span>
+                              </div>
+                            </template>
+                          </div>
+                        </button>
+                      </template>
+                    </div>
+
+                    <template x-if="availableGroups(activeSubject(), activeType).length === 0">
+                      <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">
+                        No hay grupos disponibles sin choque de horario. Debes cambiar una selección anterior.
+                      </div>
+                    </template>
+
+                    <details class="rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800" x-show="blockedGroups(activeSubject(), activeType).length > 0">
+                      <summary class="cursor-pointer select-none px-4 py-3 text-sm font-medium text-zinc-600 outline-none hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">
+                        Ver grupos con choque (<span x-text="blockedGroups(activeSubject(), activeType).length"></span>)
+                      </summary>
+                      <div class="grid gap-3 border-t border-zinc-200 p-4 sm:grid-cols-2 dark:border-zinc-700">
+                        <template x-for="group in blockedGroups(activeSubject(), activeType)" :key="'blocked-' + activeSubject().id + activeType + group.grupo">
+                          <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 opacity-70 dark:border-zinc-600 dark:bg-zinc-900/50">
+                            <div class="flex items-center gap-2 mb-1">
+                              <strong class="font-display text-zinc-900 dark:text-white" x-text="group.grupo"></strong>
+                              <span class="rounded bg-red-100 px-1.5 py-0.5 text-[9px] font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-400">Choque</span>
+                            </div>
+                            <div class="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                              <template x-for="h in group.horarios">
+                                <div x-text="h.dia.slice(0,3) + ' ' + h.inicio24 + '-' + h.fin24"></div>
+                              </template>
+                            </div>
+                          </div>
+                        </template>
+                      </div>
+                    </details>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <!-- Calendar Time-Grid -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700/80 dark:bg-zinc-800/80">
+              <div class="flex flex-col gap-3 border-b border-zinc-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700/80">
+                <div>
+                  <h2 class="font-display text-base font-semibold tracking-tight text-zinc-900 dark:text-white">Horario semanal</h2>
+                  <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Visión general de las clases seleccionadas.</p>
+                </div>
+                <button @click="screen='ai'" class="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:bg-white dark:text-zinc-900">
+                  Exportar AI
+                </button>
+              </div>
+
+              <!-- Time Grid -->
+              <div class="overflow-x-auto p-5 scrollbar-thin">
+                <div class="min-w-[700px] rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
+                  
+                  <!-- Grid Header -->
+                  <div class="grid grid-cols-[50px_repeat(6,1fr)] border-b border-zinc-200 dark:border-zinc-700">
+                    <div class="bg-zinc-100/50 dark:bg-zinc-800/30"></div>
+                    <template x-for="day in days" :key="'header-' + day">
+                      <div class="border-l border-zinc-200 bg-zinc-100/50 py-2 text-center text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/30 dark:text-zinc-400" x-text="day.slice(0,3)"></div>
+                    </template>
+                  </div>
+
+                  <!-- Grid Body -->
+                  <div class="relative grid grid-cols-[50px_repeat(6,1fr)] bg-white dark:bg-zinc-800">
+                    
+                    <!-- Time Labels Column (Left) -->
+                    <div class="flex flex-col border-r border-zinc-200 bg-zinc-50/30 dark:border-zinc-700 dark:bg-zinc-900/30">
+                      <template x-for="hour in timeGridHours()" :key="'label-' + hour">
+                        <div class="h-12 border-b border-zinc-100 px-1 py-1 text-right font-mono text-[9px] text-zinc-400 dark:border-zinc-700/50 dark:text-zinc-500" x-text="hour"></div>
+                      </template>
+                    </div>
+
+                    <!-- Day Columns -->
+                    <template x-for="day in days" :key="'col-' + day">
+                      <div class="relative border-r border-zinc-100 last:border-r-0 dark:border-zinc-700/50">
+                        <!-- Horizontal hour lines -->
+                        <template x-for="hour in timeGridHours()" :key="'line-' + day + hour">
+                          <div class="h-12 border-b border-zinc-100 dark:border-zinc-700/50"></div>
+                        </template>
+
+                        <!-- Classes mapped onto this day -->
+                        <template x-for="session in sessionsByDay(day)" :key="session.key">
+                          <div class="absolute inset-x-0.5 z-10 overflow-hidden rounded-md bg-zinc-900 px-2 py-1.5 text-white shadow-sm ring-1 ring-inset ring-black/10 transition-transform hover:scale-[1.02] hover:z-20 cursor-pointer dark:bg-zinc-100 dark:text-zinc-900 dark:ring-white/20 flex flex-col"
+                               :style="cellStyleAbs(session)"
+                               @click="playEasterEgg()"
+                               :title="session.subjectCode + ' · ' + session.group">
+                            <div class="flex items-start justify-between gap-1 mb-1">
+                              <span class="font-display text-[13px] font-bold leading-none tracking-tight" x-text="session.subjectCode"></span>
+                              <span class="rounded bg-white/20 px-1 py-0.5 font-mono text-[9px] font-medium leading-none text-zinc-100 dark:bg-black/10 dark:text-zinc-700" x-text="session.startLabel + '-' + session.endLabel"></span>
+                            </div>
+                            <div class="text-[11px] leading-snug opacity-90 truncate font-medium" x-text="session.group"></div>
+                            <div class="text-[11px] leading-snug opacity-70 truncate" x-text="session.aula"></div>
+                          </div>
+                        </template>
+                      </div>
+                    </template>
+
+                  </div>
+                </div>
+              </div>
+
+              <!-- List of selected sessions at bottom for easy deletion on mobile -->
+              <div class="border-t border-zinc-200 px-5 py-4 dark:border-zinc-700/80 bg-zinc-50/50 dark:bg-zinc-900/30 rounded-b-xl">
+                <div class="flex flex-wrap gap-2">
+                  <template x-for="session in calendarSessions()" :key="'list-' + session.key">
+                    <button @click="removeSelection(session.subjectId, session.type)" class="group flex items-center gap-2 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs shadow-sm hover:border-red-300 hover:bg-red-50 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-red-900/50 dark:hover:bg-red-900/30 transition-colors">
+                      <span class="font-mono font-medium text-zinc-900 dark:text-zinc-100" x-text="session.subjectCode"></span>
+                      <span class="text-zinc-500" x-text="session.group"></span>
+                      <span class="text-zinc-400 dark:text-zinc-600">·</span>
+                      <span class="text-zinc-600 dark:text-zinc-300" x-text="session.day.slice(0,3)"></span>
+                      <span class="text-zinc-400 group-hover:text-red-500 transition-colors">✕</span>
+                    </button>
+                  </template>
+                  <template x-if="calendarSessions().length === 0">
+                    <span class="text-xs text-zinc-500 dark:text-zinc-400">Aún no has seleccionado ninguna clase.</span>
+                  </template>
+                </div>
+                
+                <!-- Historial de eliminados -->
+                <div x-show="deleteLogs.length > 0" class="mt-4 pt-4 border-t border-zinc-200/60 dark:border-zinc-800" style="display: none;">
+                  <h3 class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Historial de clases borradas</h3>
+                  <div class="space-y-1.5">
+                    <template x-for="log in deleteLogs" :key="log.id">
+                      <div class="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 opacity-80" x-transition>
+                        <span class="font-mono text-[9px] px-1.5 py-0.5 rounded bg-zinc-200/50 dark:bg-zinc-800" x-text="log.time"></span>
+                        <span x-text="log.text"></span>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: AI -->
+      <section x-show="screen === 'ai'" class="grid gap-6 lg:grid-cols-[340px_1fr]">
+        <aside class="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700/80 dark:bg-zinc-800/80 h-fit">
+          <div class="border-b border-zinc-200 px-5 py-4 dark:border-zinc-700/80">
+            <h2 class="font-display text-base font-semibold tracking-tight text-zinc-900 dark:text-white">Exportar a IA</h2>
+            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Copia el prompt para ChatGPT o Claude.</p>
+          </div>
+
+          <div class="space-y-5 p-5">
+            <label class="space-y-1.5 block">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Nombre del estudiante</span>
+              <input x-model="studentName" class="w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-white dark:focus:bg-zinc-900 dark:focus:border-zinc-400 dark:focus:ring-zinc-400 transition-shadow" placeholder="Opcional" />
+            </label>
+
+            <label class="space-y-1.5 block">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Prioridad</span>
+              <select x-model="aiPriority" class="w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-white dark:focus:bg-zinc-900 dark:focus:border-zinc-400 dark:focus:ring-zinc-400 transition-shadow">
+                <option value="sin_choques">Sin choques (Balanceado)</option>
+                <option value="menos_dias">Ir menos días a la semana</option>
+                <option value="manana">Solo por la mañana</option>
+                <option value="tarde">Solo por la tarde</option>
+                <option value="distribuido">Distribuir en toda la semana</option>
+              </select>
+            </label>
+
+            <div class="flex flex-col gap-2 pt-2">
+              <button @click="copySystemPrompt()" class="w-full rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:bg-white dark:text-zinc-900">
+                Copiar Prompt
+              </button>
+              <button @click="downloadPrompt()" class="w-full rounded-lg border border-zinc-200 px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-700/50 transition-colors">
+                Descargar .md
+              </button>
+            </div>
+
+            <div x-show="promptMessage" x-transition class="rounded-lg border border-green-200 bg-green-50 p-3 text-center text-xs font-medium text-green-700 dark:border-green-900/30 dark:bg-green-900/20 dark:text-green-400" x-text="promptMessage"></div>
+          </div>
+        </aside>
+
+        <div class="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700/80 dark:bg-zinc-800/80 min-w-0">
+          <div class="border-b border-zinc-200 px-5 py-4 dark:border-zinc-700/80">
+            <h2 class="font-display text-base font-semibold tracking-tight text-zinc-900 dark:text-white">Vista previa del Prompt</h2>
+          </div>
+          <div class="p-0">
+            <textarea readonly :value="systemPrompt()" class="h-[600px] w-full rounded-b-xl border-0 bg-zinc-50 p-5 font-mono text-[11px] leading-relaxed text-zinc-700 focus:outline-none dark:bg-zinc-900/50 dark:text-zinc-300 scrollbar-thin"></textarea>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * 🎓 UDB PLAN HORARIOS - Todos los derechos reservados.
+ * ============================================================================
+ * ✨ Este proyecto fue completamente vibecodeado con OpenCode (Gemini 3.1 Pro Preview). ✨
+ * 
+ * Propósito: Ayudar a los estudiantes de la UDB a planificar sus horarios, 
+ * detectar choques de materias, y exportar la data a modelos de IA.
+ * ============================================================================
+ */
+
+console.log(
+  `%c✨ UDB Plan Horarios %c\n\n%cVibecodeado con OpenCode (Gemini 3.1 Pro Preview) 🚀\n%cCopyright (C) ${new Date().getFullYear()}`,
+  "color: #fff; background: #09090b; padding: 6px 12px; border-radius: 6px; font-size: 1.5em; font-weight: bold; border: 1px solid #3f3f46;",
+  "",
+  "color: #a855f7; font-size: 1.2em; font-weight: bold; margin-top: 10px;",
+  "color: #71717a; font-size: 1em; font-style: italic; margin-top: 5px;"
+);
+
+// ============================================================================
+// DATOS DE MUESTRA (SAMPLES)
+// ============================================================================
+// Diccionario estático que contiene grupos y horarios predefinidos para 
+// rellenar la aplicación cuando no hay datos guardados.
+const SAMPLES = {"CDP": [{"grupo": "01T", "tipo": "teoria", "cupo": 20, "inscritos": 0, "disponibles": 20, "observacion": "Todas las clases teóricas, prácticas de laboratorio y todas las evaluaciones teóricas y prácticas se realizan de forma PRESENCIAL", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "C-32", "dia": "Martes", "horario": "07:00 a.m. - 09:00 a.m.", "inicio": "07:00 a.m.", "fin": "09:00 a.m.", "inicio24": "07:00", "fin24": "09:00"}, {"aula": "C-32", "dia": "Jueves", "horario": "07:00 a.m. - 09:00 a.m.", "inicio": "07:00 a.m.", "fin": "09:00 a.m.", "inicio24": "07:00", "fin24": "09:00"}]}, {"grupo": "02T", "tipo": "teoria", "cupo": 20, "inscritos": 0, "disponibles": 20, "observacion": "Todas las clases teóricas, prácticas de laboratorio y todas las evaluaciones teóricas y prácticas se realizan de forma PRESENCIAL", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "B-26", "dia": "Martes", "horario": "07:00 a.m. - 09:00 a.m.", "inicio": "07:00 a.m.", "fin": "09:00 a.m.", "inicio24": "07:00", "fin24": "09:00"}, {"aula": "B-26", "dia": "Jueves", "horario": "07:00 a.m. - 09:00 a.m.", "inicio": "07:00 a.m.", "fin": "09:00 a.m.", "inicio24": "07:00", "fin24": "09:00"}]}, {"grupo": "03T", "tipo": "teoria", "cupo": 20, "inscritos": 0, "disponibles": 20, "observacion": "Todas las clases teóricas, prácticas de laboratorio y todas las evaluaciones teóricas y prácticas se realizan de forma PRESENCIAL", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "C-36", "dia": "Miercoles", "horario": "07:00 a.m. - 09:00 a.m.", "inicio": "07:00 a.m.", "fin": "09:00 a.m.", "inicio24": "07:00", "fin24": "09:00"}, {"aula": "C-36", "dia": "Viernes", "horario": "07:00 a.m. - 09:00 a.m.", "inicio": "07:00 a.m.", "fin": "09:00 a.m.", "inicio24": "07:00", "fin24": "09:00"}]}, {"grupo": "04T", "tipo": "teoria", "cupo": 20, "inscritos": 0, "disponibles": 20, "observacion": "Todas las clases teóricas, prácticas de laboratorio y todas las evaluaciones teóricas y prácticas se realizan de forma PRESENCIAL", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "A-14", "dia": "Miercoles", "horario": "09:00 a.m. - 11:00 a.m.", "inicio": "09:00 a.m.", "fin": "11:00 a.m.", "inicio24": "09:00", "fin24": "11:00"}, {"aula": "A-14", "dia": "Viernes", "horario": "09:00 a.m. - 11:00 a.m.", "inicio": "09:00 a.m.", "fin": "11:00 a.m.", "inicio24": "09:00", "fin24": "11:00"}]}, {"grupo": "01L", "tipo": "laboratorio", "cupo": 20, "inscritos": 0, "disponibles": 20, "observacion": "Todas las clases teóricas, prácticas de laboratorio y todas las evaluaciones teóricas y prácticas se realizan de forma PRESENCIAL", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "Lab-C", "dia": "Lunes", "horario": "02:00 p.m. - 04:00 p.m.", "inicio": "02:00 p.m.", "fin": "04:00 p.m.", "inicio24": "14:00", "fin24": "16:00"}]}, {"grupo": "02L", "tipo": "laboratorio", "cupo": 20, "inscritos": 0, "disponibles": 20, "observacion": "Todas las clases teóricas, prácticas de laboratorio y todas las evaluaciones teóricas y prácticas se realizan de forma PRESENCIAL", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "Lab-C", "dia": "Miercoles", "horario": "02:00 p.m. - 04:00 p.m.", "inicio": "02:00 p.m.", "fin": "04:00 p.m.", "inicio24": "14:00", "fin24": "16:00"}]}], "MAT": [{"grupo": "01T", "tipo": "teoria", "cupo": 25, "inscritos": 0, "disponibles": 25, "observacion": "", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "A-10", "dia": "Lunes", "horario": "07:00 a.m. - 09:00 a.m.", "inicio": "07:00 a.m.", "fin": "09:00 a.m.", "inicio24": "07:00", "fin24": "09:00"}, {"aula": "A-10", "dia": "Miercoles", "horario": "07:00 a.m. - 09:00 a.m.", "inicio": "07:00 a.m.", "fin": "09:00 a.m.", "inicio24": "07:00", "fin24": "09:00"}]}, {"grupo": "02T", "tipo": "teoria", "cupo": 25, "inscritos": 0, "disponibles": 25, "observacion": "", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "B-12", "dia": "Martes", "horario": "09:00 a.m. - 11:00 a.m.", "inicio": "09:00 a.m.", "fin": "11:00 a.m.", "inicio24": "09:00", "fin24": "11:00"}, {"aula": "B-12", "dia": "Jueves", "horario": "09:00 a.m. - 11:00 a.m.", "inicio": "09:00 a.m.", "fin": "11:00 a.m.", "inicio24": "09:00", "fin24": "11:00"}]}, {"grupo": "01L", "tipo": "laboratorio", "cupo": 25, "inscritos": 0, "disponibles": 25, "observacion": "", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "Lab-A", "dia": "Viernes", "horario": "02:00 p.m. - 04:00 p.m.", "inicio": "02:00 p.m.", "fin": "04:00 p.m.", "inicio24": "14:00", "fin24": "16:00"}]}], "FIS": [{"grupo": "01T", "tipo": "teoria", "cupo": 30, "inscritos": 0, "disponibles": 30, "observacion": "", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "C-01", "dia": "Lunes", "horario": "09:00 a.m. - 11:00 a.m.", "inicio": "09:00 a.m.", "fin": "11:00 a.m.", "inicio24": "09:00", "fin24": "11:00"}, {"aula": "C-01", "dia": "Miercoles", "horario": "09:00 a.m. - 11:00 a.m.", "inicio": "09:00 a.m.", "fin": "11:00 a.m.", "inicio24": "09:00", "fin24": "11:00"}]}, {"grupo": "02T", "tipo": "teoria", "cupo": 30, "inscritos": 0, "disponibles": 30, "observacion": "", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "C-02", "dia": "Martes", "horario": "02:00 p.m. - 04:00 p.m.", "inicio": "02:00 p.m.", "fin": "04:00 p.m.", "inicio24": "14:00", "fin24": "16:00"}, {"aula": "C-02", "dia": "Jueves", "horario": "02:00 p.m. - 04:00 p.m.", "inicio": "02:00 p.m.", "fin": "04:00 p.m.", "inicio24": "14:00", "fin24": "16:00"}]}, {"grupo": "01L", "tipo": "laboratorio", "cupo": 30, "inscritos": 0, "disponibles": 30, "observacion": "", "modalidad": "Presencial", "campus": "Soyapango", "docente": "No Asignado", "horarios": [{"aula": "Lab-B", "dia": "Viernes", "horario": "09:00 a.m. - 11:00 a.m.", "inicio": "09:00 a.m.", "fin": "11:00 a.m.", "inicio24": "09:00", "fin24": "11:00"}]}]};
+// ============================================================================
+// CONSTANTES Y CONFIGURACIÓN DE BASE DE DATOS (IndexedDB)
+// ============================================================================
+const DB_NAME = "horario_builder_db";
+const DB_VERSION = 1;
+const STORE = "subjects"; // Nombre de la tabla
+const DAYS = ["Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado"];
+
+/**
+ * Abre o inicializa la conexión con IndexedDB
+ * @returns {Promise<IDBDatabase>}
+ */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) return reject(new Error("IndexedDB no disponible"));
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Obtiene todos los registros almacenados en IndexedDB.
+ * En caso de error, recurre al almacenamiento local (localStorage).
+ * @returns {Promise<Array>} Lista de materias guardadas
+ */
+async function dbGetAll() {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const req = tx.objectStore(STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (_) {
+    return JSON.parse(localStorage.getItem("hb_subjects") || "[]");
+  }
+}
+
+/**
+ * Guarda o actualiza un registro en IndexedDB.
+ * @param {Object} item Objeto de materia a persistir
+ */
+async function dbPut(item) {
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(item);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (_) {
+    const all = JSON.parse(localStorage.getItem("hb_subjects") || "[]");
+    const index = all.findIndex(x => x.id === item.id);
+    if (index >= 0) all[index] = item;
+    else all.push(item);
+    localStorage.setItem("hb_subjects", JSON.stringify(all));
+  }
+}
+
+/**
+ * Elimina una materia de IndexedDB por su ID.
+ */
+async function dbDelete(id) {
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).delete(id);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (_) {
+    localStorage.setItem("hb_subjects", JSON.stringify(JSON.parse(localStorage.getItem("hb_subjects") || "[]").filter(x => x.id !== id)));
+  }
+}
+
+async function dbClear() {
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).clear();
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (_) {
+    localStorage.removeItem("hb_subjects");
+  }
+}
+
+// ============================================================================
+// FUNCIONES DE UTILIDAD (Helpers)
+// ============================================================================
+
+/**
+ * Genera un ID único (UUID v4) o un string pseudoaleatorio.
+ */
+function uid() {
+  return crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(16).slice(2) + Date.now();
+}
+
+/**
+ * Normaliza los nombres de los días de la semana, quitando tildes y validando.
+ */
+function normalizeDay(day) {
+  const raw = String(day || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\.$/, "").trim().toLowerCase();
+  const map = { lunes: "Lunes", martes: "Martes", miercoles: "Miercoles", jueves: "Jueves", viernes: "Viernes", sabado: "Sabado" };
+  return map[raw] || String(day || "").replace(/\.$/, "").trim();
+}
+
+/**
+ * Convierte una hora en formato texto (ej: "14:30" o "02:30 p.m.") 
+ * a minutos transcurridos desde la medianoche para facilitar cálculos matemáticos de la grilla.
+ * @returns {number|null} Minutos
+ */
+function timeToMinutes(value) {
+  if (!value) return null;
+  const raw = String(value).trim().toLowerCase();
+  const h24 = raw.match(/^(\d{1,2}):(\d{2})$/);
+  if (h24) return Number(h24[1]) * 60 + Number(h24[2]);
+  const match = raw.match(/(\d{1,2}):(\d{2})\s*([ap])\.?\s*m\.?/i);
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const min = Number(match[2]);
+  const meridian = match[3].toLowerCase();
+  if (meridian === "p" && hour !== 12) hour += 12;
+  if (meridian === "a" && hour === 12) hour = 0;
+  return hour * 60 + min;
+}
+
+function minutesToTime(minutes) {
+  if (minutes === null || Number.isNaN(minutes)) return null;
+  return String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
+}
+
+function parseTimeRange(raw) {
+  if (!raw || /no asignado/i.test(raw)) return { inicio: null, fin: null, inicio24: null, fin24: null };
+  const parts = String(raw).split(/\s+-\s+/);
+  if (parts.length < 2) return { inicio: null, fin: null, inicio24: null, fin24: null };
+  const inicio = parts[0].trim();
+  const fin = parts.slice(1).join(" - ").trim();
+  const s = timeToMinutes(inicio);
+  const e = timeToMinutes(fin);
+  return { inicio, fin, inicio24: minutesToTime(s), fin24: minutesToTime(e) };
+}
+
+function groupType(groupCode) {
+  const raw = String(groupCode || "").toUpperCase();
+  if (raw.endsWith("T")) return "teoria";
+  if (raw.endsWith("L")) return "laboratorio";
+  return "otro";
+}
+
+function normalizeGroup(group) {
+  const cupo = Number(group.cupo || 0);
+  const inscritos = Number(group.inscritos || 0);
+  const horarios = Array.isArray(group.horarios) ? group.horarios : [];
+  return {
+    grupo: String(group.grupo || "").trim(),
+    tipo: group.tipo || groupType(group.grupo),
+    cupo, inscritos,
+    disponibles: Number(group.disponibles ?? Math.max(0, cupo - inscritos)),
+    observacion: String(group.observacion || ""),
+    modalidad: String(group.modalidad || ""),
+    campus: String(group.campus || ""),
+    docente: String(group.docente || ""),
+    horarios: horarios.map(h => {
+      const parsed = parseTimeRange(h.horario);
+      return {
+        aula: String(h.aula || "No Asignado").trim(),
+        dia: normalizeDay(h.dia || "No Asignado"),
+        horario: String(h.horario || "No Asignado").trim(),
+        inicio: h.inicio ?? parsed.inicio,
+        fin: h.fin ?? parsed.fin,
+        inicio24: h.inicio24 ?? parsed.inicio24,
+        fin24: h.fin24 ?? parsed.fin24
+      };
+    })
+  };
+}
+
+function parsePastedSchedule(rawText) {
+  const raw = String(rawText || "").trim();
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    const arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed.grupos) ? parsed.grupos : [];
+    if (arr.length) return arr.map(normalizeGroup).filter(g => g.grupo);
+  } catch (_) {}
+  const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const groups = [];
+  let current = null;
+  for (const line of lines) {
+    let cols = line.split(/\t+/).map(c => c.trim()).filter(Boolean);
+    if (cols.length <= 1) cols = line.split(/\s{2,}/).map(c => c.trim()).filter(Boolean);
+    const header = cols.join(" ").toLowerCase();
+    if (header.includes("grupo") && header.includes("cupo") && header.includes("horario")) continue;
+    const isMain = /^\d{2}[A-Z]$/i.test(cols[0] || "") && /^\d+$/.test(cols[1] || "") && /^\d+$/.test(cols[2] || "");
+    if (isMain) {
+      current = normalizeGroup({
+        grupo: cols[0], cupo: Number(cols[1]), inscritos: Number(cols[2]),
+        observacion: cols[3] || "", modalidad: cols[4] || "", campus: cols[5] || "", docente: cols[6] || "", horarios: []
+      });
+      groups.push(current);
+      if (cols.length >= 10) {
+        current.horarios.push(normalizeGroup({ grupo: current.grupo, horarios: [{ aula: cols[7], dia: cols[8], horario: cols[9] }] }).horarios[0]);
+      }
+      continue;
+    }
+    if (current && cols.length >= 3) {
+      current.horarios.push(normalizeGroup({ grupo: current.grupo, horarios: [{ aula: cols[0], dia: cols[1], horario: cols[2] }] }).horarios[0]);
+    }
+  }
+  return groups;
+}
+
+/**
+ * Valida y extrae las sesiones de un grupo de clases, 
+ * limpiando datos vacíos y normalizando los días/horas.
+ */
+function validSessions(subject, group) {
+  const sessions = [];
+  for (const h of group.horarios || []) {
+    const day = normalizeDay(h.dia);
+    if (!DAYS.includes(day)) continue;
+    const start = timeToMinutes(h.inicio24) ?? timeToMinutes(h.inicio);
+    const end = timeToMinutes(h.fin24) ?? timeToMinutes(h.fin);
+    if (start === null || end === null || end <= start) continue;
+    sessions.push({
+      key: subject.id + "::" + group.tipo + "::" + group.grupo + "::" + day + "::" + start,
+      subjectId: subject.id, subjectName: subject.name,
+      subjectCode: subject.code || subject.name,
+      type: group.tipo, group: group.grupo, aula: h.aula, day, start, end,
+      startLabel: minutesToTime(start), endLabel: minutesToTime(end),
+      horario: h.horario, modalidad: group.modalidad, docente: group.docente
+    });
+  }
+  return sessions;
+}
+
+/**
+ * Verifica matemáticamente si dos sesiones (clases) de horario se cruzan.
+ * Usa lógica de intersección de rangos unidimensionales.
+ * @returns {boolean} true si hay choque.
+ */
+function hasOverlap(a, b) {
+  return a.day === b.day && a.start < b.end && b.start < a.end;
+}
+
+function downloadFile(filename, content, type = "text/plain;charset=utf-8") {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================================
+// COMPONENTE PRINCIPAL DE ALPINE.JS
+// ============================================================================
+document.addEventListener("alpine:init", () => {
+  // Se declara el componente 'plannerApp' que maneja el estado de la aplicación
+  Alpine.data("plannerApp", () => ({
+    // ---- Estado Global ----
+    screen: "load", // Pantalla actual (load, list, plan, ai)
+    days: DAYS,
+    subjects: [], // Materias almacenadas
+    parsedGroups: [], // Cache del parseador
+    draft: { name: "", code: "", raw: "" }, // Formulario de carga
+    parseMessage: "Listo.", // Status UI
+    plan: {}, // Horario generado (plan[subjectId][tipo] = grupo)
+    activeSubjectId: null, // Materia seleccionada
+    activeType: "teoria", // Tipo seleccionado (teoria, lab, etc)
+    studentName: "", // Parámetro para IA
+    aiPriority: "sin_choques", // Parámetro para IA
+    promptMessage: "",
+    isDark: false, // Flag de tema oscuro
+    deleteLogs: [], // Historial de eliminaciones recientes para feedback visual
+    // -----------------------
+
+    playEasterEgg() {
+      const sounds = [
+        'https://www.myinstants.com/media/sounds/vine-boom.mp3',
+        'https://www.myinstants.com/media/sounds/what-the-dog-doin.mp3',
+        'https://www.myinstants.com/media/sounds/bruh.mp3',
+        'https://www.myinstants.com/media/sounds/roblox-death-sound_1.mp3',
+        'https://www.myinstants.com/media/sounds/metal-pipe-clang.mp3'
+      ];
+      const audio = new Audio(sounds[Math.floor(Math.random() * sounds.length)]);
+      audio.volume = 0.5;
+      audio.play().catch(() => {});
+    },
+
+    async init() {
+      const savedTheme = localStorage.getItem("hb_theme");
+      if (savedTheme === "dark" || (!savedTheme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        this.isDark = true;
+        document.documentElement.classList.add("dark");
+        document.documentElement.classList.remove("light");
+        document.documentElement.style.colorScheme = 'dark';
+      } else {
+        this.isDark = false;
+        document.documentElement.classList.remove("dark");
+        document.documentElement.classList.add("light");
+        document.documentElement.style.colorScheme = 'light';
+      }
+
+      // Cargar configuraciones extra y plan antes de validar materias
+      const savedPlan = localStorage.getItem("hb_plan");
+      if (savedPlan) this.plan = JSON.parse(savedPlan);
+      
+      const savedName = localStorage.getItem("hb_student_name");
+      if (savedName) this.studentName = savedName;
+      
+      const savedPriority = localStorage.getItem("hb_ai_priority");
+      if (savedPriority) this.aiPriority = savedPriority;
+
+      await this.loadSubjects();
+      if (this.subjects[0]) this.setActiveSubject(this.subjects[0].id);
+
+      // Guardar nombre y prioridad automáticamente al cambiar
+      this.$watch('studentName', val => localStorage.setItem("hb_student_name", val));
+      this.$watch('aiPriority', val => localStorage.setItem("hb_ai_priority", val));
+    },
+
+    toggleDark() {
+      this.isDark = !this.isDark;
+      if (this.isDark) {
+        document.documentElement.classList.add("dark");
+        document.documentElement.classList.remove("light");
+        document.documentElement.style.colorScheme = 'dark';
+      } else {
+        document.documentElement.classList.remove("dark");
+        document.documentElement.classList.add("light");
+        document.documentElement.style.colorScheme = 'light';
+      }
+      localStorage.setItem("hb_theme", this.isDark ? "dark" : "light");
+    },
+
+    timeGridHours() {
+      return ["07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+    },
+
+    cellStyleAbs(session) {
+      const START_MINUTES = 7 * 60; // 420
+      const PX_PER_HOUR = 48; // h-12 in tailwind
+      const PX_PER_MIN = PX_PER_HOUR / 60;
+      
+      const topPx = (session.start - START_MINUTES) * PX_PER_MIN;
+      const heightPx = (session.end - session.start) * PX_PER_MIN;
+      
+      return `top: ${topPx}px; height: ${heightPx}px;`;
+    },
+
+    async loadSubjects() {
+      this.subjects = (await dbGetAll()).sort((a, b) => (a.code || a.name).localeCompare(b.code || b.name));
+      this.cleanPlan();
+    },
+
+    cleanPlan() {
+      const ids = new Set(this.subjects.map(s => s.id));
+      Object.keys(this.plan).forEach(id => { if (!ids.has(id)) delete this.plan[id]; });
+      this.savePlan();
+    },
+
+    savePlan() { localStorage.setItem("hb_plan", JSON.stringify(this.plan)); },
+
+    autoParse() {
+      this.parsedGroups = parsePastedSchedule(this.draft.raw);
+      if (!this.draft.raw.trim()) { this.parseMessage = "Listo."; return; }
+      this.parseMessage = this.parsedGroups.length
+        ? "Formato detectado correctamente."
+        : "Formato no válido. Verifica la tabla copiada.";
+    },
+
+    canSaveSubject() { return this.parsedGroups.length > 0 && this.draft.name.trim().length > 0; },
+
+    async saveSubject() {
+      this.autoParse();
+      if (!this.canSaveSubject()) { this.parseMessage = "Faltan datos requeridos."; return; }
+      const subject = {
+        id: uid(), name: this.draft.name.trim(), code: this.draft.code.trim().toUpperCase(),
+        groups: this.parsedGroups.map(normalizeGroup),
+        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+      };
+      await dbPut(subject);
+      this.clearDraft();
+      await this.loadSubjects();
+      if (!this.activeSubjectId) this.setActiveSubject(subject.id);
+      this.parseMessage = "Materia guardada correctamente.";
+      setTimeout(() => this.parseMessage = "Listo.", 3000);
+    },
+
+    clearDraft() {
+      this.draft = { name: "", code: "", raw: "" };
+      this.parsedGroups = [];
+      this.parseMessage = "Listo.";
+    },
+
+    async importJsonFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      this.draft.raw = text;
+      const base = file.name.replace(/\.json$/i, "");
+      if (!this.draft.name) this.draft.name = base;
+      if (!this.draft.code) this.draft.code = base.slice(0, 8).toUpperCase();
+      this.autoParse();
+      event.target.value = "";
+    },
+
+    async loadSamples() {
+      for (const code of Object.keys(SAMPLES)) {
+        const found = this.subjects.find(s => s.code === code);
+        await dbPut({
+          id: found?.id || uid(), name: code, code,
+          groups: SAMPLES[code].map(normalizeGroup),
+          createdAt: found?.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        });
+      }
+      await this.loadSubjects();
+      if (!this.activeSubjectId && this.subjects[0]) this.setActiveSubject(this.subjects[0].id);
+    },
+
+    async deleteSubject(id) {
+      await dbDelete(id);
+      delete this.plan[id];
+      this.savePlan();
+      await this.loadSubjects();
+      if (this.activeSubjectId === id) this.activeSubjectId = this.subjects[0]?.id || null;
+    },
+
+    async clearAll() {
+      if (!confirm("¿Seguro que deseas borrar todas las materias guardadas?")) return;
+      await dbClear();
+      this.plan = {};
+      this.savePlan();
+      this.activeSubjectId = null;
+      await this.loadSubjects();
+    },
+
+    exportBackup() {
+      downloadFile("materias-horario-backup.json", JSON.stringify({ subjects: this.subjects, plan: this.plan }, null, 2), "application/json;charset=utf-8");
+    },
+
+    downloadSubject(subject) {
+      downloadFile((subject.code || subject.name) + ".json", JSON.stringify(subject.groups, null, 2), "application/json;charset=utf-8");
+    },
+
+    countByType(groups, type) { return (groups || []).filter(g => g.tipo === type).length; },
+    sumAvailable(groups) { return (groups || []).reduce((sum, g) => sum + Number(g.disponibles || 0), 0); },
+    typeLabel(type) { return ({ teoria: "Teoría", laboratorio: "Laboratorio", otro: "Otro" })[type] || type; },
+
+    requiredTypes(subject) {
+      if (!subject) return [];
+      const all = new Set(subject.groups.map(g => g.tipo || "otro"));
+      const ordered = [];
+      if (all.has("teoria")) ordered.push("teoria");
+      if (all.has("laboratorio")) ordered.push("laboratorio");
+      [...all].filter(t => !["teoria", "laboratorio"].includes(t)).forEach(t => ordered.push(t));
+      return ordered;
+    },
+
+    setActiveSubject(id) {
+      this.activeSubjectId = id;
+      const subject = this.activeSubject();
+      if (!subject) return;
+      this.activeType = this.firstPendingType(subject) || this.requiredTypes(subject)[0] || "teoria";
+    },
+
+    activeSubject() { return this.subjects.find(s => s.id === this.activeSubjectId) || null; },
+
+    firstPendingType(subject) {
+      return this.requiredTypes(subject).find(type => !this.plan[subject.id]?.[type]);
+    },
+
+    isSubjectComplete(subject) {
+      return this.requiredTypes(subject).every(type => !!this.plan[subject.id]?.[type]);
+    },
+
+    selectedGroup(subject, type) {
+      const code = this.plan[subject.id]?.[type];
+      return subject.groups.find(g => g.tipo === type && g.grupo === code) || null;
+    },
+
+    selectedGroupLabel(subject, type) {
+      const g = this.selectedGroup(subject, type);
+      return g ? g.grupo : "Sin elegir";
+    },
+
+    selectedSessions(excludeSubjectId = null, excludeType = null) {
+      const sessions = [];
+      for (const subject of this.subjects) {
+        const types = this.plan[subject.id] || {};
+        for (const type of Object.keys(types)) {
+          if (subject.id === excludeSubjectId && type === excludeType) continue;
+          const group = subject.groups.find(g => g.tipo === type && g.grupo === types[type]);
+          if (group) sessions.push(...validSessions(subject, group));
+        }
+      }
+      return sessions.sort((a, b) => a.start - b.start);
+    },
+
+    calendarSessions() { return this.selectedSessions(); },
+
+    sessionsByDay(day) {
+      return this.calendarSessions().filter(s => s.day === day).sort((a, b) => a.start - b.start);
+    },
+
+    groupConflicts(subject, type, group) {
+      const incoming = validSessions(subject, group);
+      if (!incoming.length) return true;
+      const existing = this.selectedSessions(subject.id, type);
+      return incoming.some(a => existing.some(b => hasOverlap(a, b)));
+    },
+
+    availableGroups(subject, type) {
+      if (!subject || !type) return [];
+      return subject.groups.filter(g => g.tipo === type)
+        .filter(g => !this.groupConflicts(subject, type, g))
+        .sort((a, b) => this.groupScore(subject, type, a) - this.groupScore(subject, type, b));
+    },
+
+    blockedGroups(subject, type) {
+      if (!subject || !type) return [];
+      return subject.groups.filter(g => g.tipo === type).filter(g => this.groupConflicts(subject, type, g));
+    },
+
+    groupScore(subject, type, group) {
+      const sessions = validSessions(subject, group);
+      const current = this.selectedSessions(subject.id, type);
+      let score = 0;
+      if (!sessions.length) score += 10000;
+      if (Number(group.disponibles || 0) <= 0) score += 120;
+      score -= Math.min(50, Number(group.disponibles || 0) * 5);
+      for (const s of sessions) {
+        if (s.day === "Sabado") score += 70;
+        const sameDay = current.filter(c => c.day === s.day);
+        for (const c of sameDay) {
+          const gap = Math.min(Math.abs(s.start - c.end), Math.abs(c.start - s.end));
+          if (gap <= 10) score += 45;
+          else if (gap <= 40) score += 20;
+          else if (gap <= 90) score += 5;
+        }
+      }
+      const dayCounts = {};
+      for (const c of current) dayCounts[c.day] = (dayCounts[c.day] || 0) + 1;
+      for (const s of sessions) { if (dayCounts[s.day]) score -= 12; }
+      return score;
+    },
+
+    selectGroup(subject, type, group) {
+      if (this.groupConflicts(subject, type, group)) return;
+      if (!this.plan[subject.id]) this.plan[subject.id] = {};
+      this.plan[subject.id][type] = group.grupo;
+      this.savePlan();
+      const next = this.firstPendingType(subject);
+      if (next) this.activeType = next;
+      else {
+        const nextSubject = this.subjects.find(s => !this.isSubjectComplete(s));
+        if (nextSubject) this.setActiveSubject(nextSubject.id);
+      }
+    },
+
+    removeSelection(subjectId, type) {
+      if (!this.plan[subjectId]) return;
+      
+      const groupCode = this.plan[subjectId][type];
+      const subject = this.subjects.find(s => s.id === subjectId);
+      if (subject && groupCode) {
+        this.deleteLogs.unshift({
+          id: Date.now(),
+          text: `Eliminaste ${subject.code || subject.name} - ${this.typeLabel(type)} (${groupCode})`,
+          time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+        });
+        if (this.deleteLogs.length > 4) this.deleteLogs.pop();
+      }
+
+      delete this.plan[subjectId][type];
+      this.savePlan();
+      this.setActiveSubject(subjectId);
+    },
+
+    resetPlan() {
+      this.plan = {};
+      this.savePlan();
+      if (this.subjects[0]) this.setActiveSubject(this.subjects[0].id);
+    },
+
+    progressText() {
+      const total = this.subjects.reduce((sum, s) => sum + this.requiredTypes(s).length, 0);
+      const done = this.subjects.reduce((sum, s) => sum + this.requiredTypes(s).filter(t => this.plan[s.id]?.[t]).length, 0);
+      return done + " / " + total;
+    },
+
+    progressPercent() {
+      const total = this.subjects.reduce((sum, s) => sum + this.requiredTypes(s).length, 0);
+      if (!total) return 0;
+      const done = this.subjects.reduce((sum, s) => sum + this.requiredTypes(s).filter(t => this.plan[s.id]?.[t]).length, 0);
+      return Math.round((done / total) * 100);
+    },
+
+    exportData() {
+      return {
+        estudiante: this.studentName || null,
+        prioridad: this.aiPriority,
+        reglas: [
+          "Si una materia tiene teoría y laboratorio, ambas partes son obligatorias.",
+          "No se permiten choques de horario.",
+          "No inventar grupos, aulas, docentes ni cupos.",
+          "Si hay grupos sin horario asignado, tratarlos como incompletos."
+        ],
+        horario_actual: this.subjects.map(subject => ({
+          materia: subject.name, codigo: subject.code,
+          requerido: this.requiredTypes(subject),
+          seleccion: Object.fromEntries(this.requiredTypes(subject).map(type => {
+            const group = this.selectedGroup(subject, type);
+            return [type, group ? { grupo: group.grupo, cupo: group.cupo, inscritos: group.inscritos, disponibles: group.disponibles, modalidad: group.modalidad, docente: group.docente, horarios: group.horarios } : null];
+          }))
+        })),
+        sesiones: this.calendarSessions().map(s => ({
+          materia: s.subjectName, codigo: s.subjectCode, tipo: s.type, grupo: s.group,
+          dia: s.day, inicio: s.startLabel, fin: s.endLabel, aula: s.aula
+        })),
+        materias_disponibles: this.subjects.map(s => ({ nombre: s.name, codigo: s.code, grupos: s.groups }))
+      };
+    },
+
+    systemPrompt() {
+      return `# System Prompt — Asistente de horario universitario
+
+Eres un asistente que ayuda a un estudiante a terminar de armar su horario.
+
+## Reglas obligatorias
+
+1. Si una materia tiene teoría y laboratorio, se deben elegir ambas partes.
+2. No se permite que dos clases choquen en el mismo día y hora.
+3. No inventes grupos, aulas, docentes, cupos ni horarios.
+4. Usa solamente los datos del JSON incluido.
+5. Si una parte está sin elegir, ayuda a elegir una opción compatible.
+6. Si una opción tiene "No Asignado", advierte que está incompleta.
+
+## Prioridad del estudiante
+
+${this.aiPriority}
+
+## Datos del horario
+
+\`\`\`json
+${JSON.stringify(this.exportData(), null, 2)}
+\`\`\`
+
+## Cómo debes responder
+
+- Di qué falta elegir.
+- Recomienda opciones compatibles.
+- Explica por qué una opción conviene.
+- Señala riesgos: cupos llenos, sábado, clases pegadas o datos incompletos.
+- Mantén la respuesta simple y directa.`;
+    },
+
+    async copySystemPrompt() {
+      await navigator.clipboard.writeText(this.systemPrompt());
+      this.promptMessage = "Prompt copiado al portapapeles.";
+      setTimeout(() => this.promptMessage = "", 3000);
+    },
+
+    downloadPrompt() {
+      downloadFile("system_prompt_horario.md", this.systemPrompt(), "text/markdown;charset=utf-8");
+      this.promptMessage = "Archivo Markdown descargado.";
+      setTimeout(() => this.promptMessage = "", 3000);
+    }
+  }));
+});
+</script>
+</body>
+</html>
